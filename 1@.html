@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#24307a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>body{margin:0}[hidden]{display:none!important}:root{padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}</style>
+<title>Hedef Sınav</title>
+<style>
+/* tek sütun telefon uygulaması: sayaç, kronometre, hafta, notlar */
+:root{--bg:#eef1f8;--card:#fff;--fg:#172041;--mute:#5b6484;--line:#d6dbea;--ink:#24307a;--on:#fff;--mark:#ffcf33}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1328;--card:#191f3d;--fg:#eef0fb;--mute:#a4abcc;--line:#303861;--ink:#9fb0ff;--on:#0f1328;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1328;--card:#191f3d;--fg:#eef0fb;--mute:#a4abcc;--line:#303861;--ink:#9fb0ff;--on:#0f1328;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
+main{max-width:680px;margin:auto;display:flex;flex-direction:column;gap:14px;padding-block:20px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
+h1,h2{margin:0}h1{font-size:20px}h2{font-size:15px;margin-bottom:10px}
+.hero{background:var(--ink);color:var(--on);text-align:center}
+#days{font-size:84px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+#clock{font-size:48px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;margin:8px 0}
+input,select,textarea,button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;box-sizing:border-box}
+input,select,textarea,.big{width:100%}
+button{cursor:pointer}
+.big{background:var(--mark);color:#172041;border-color:var(--mark);font-weight:700}
+:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+.row{display:flex;justify-content:space-between;gap:10px;color:var(--mute)}
+#week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;align-items:end;margin-top:12px;text-align:center;font-size:12px;color:var(--mute)}
+.bar{background:var(--ink);border-radius:4px 4px 0 0;min-height:2px}
+ul{list-style:none;margin:10px 0 0;padding:0}
+li{border-top:1px solid var(--line);padding:10px 0;display:flex;gap:10px;justify-content:space-between;align-items:start}
+li div{min-width:0;overflow-wrap:anywhere;white-space:pre-wrap}
+small{color:var(--mute);display:block}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}.tabs button{flex:1}
+button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--on)}
+button:disabled,select:disabled{opacity:.5;cursor:default}
+.track{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-bottom:8px}.track div{height:100%;background:var(--ink)}
+canvas{display:block;width:100%;aspect-ratio:3/4;max-width:100%;background:#fff;border:1px solid var(--line);border-radius:10px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;margin:8px 0}
+li canvas{width:110px;margin:4px 0}
+.gap{margin-top:8px}.acts{display:flex;gap:6px;flex-shrink:0}
+#warn{color:var(--fg);background:var(--mark);color:#172041;border-radius:10px;padding:10px}
+.net{display:grid;grid-template-columns:minmax(0,1fr) 76px 76px;gap:6px;align-items:center;margin-bottom:6px}
+</style>
+</head>
+<body>
+<main>
+<h1>Hedef Sınav</h1>
+<div id="warn" role="alert" hidden>Kayıt yapılamadı. Tarayıcı depolaması dolu ya da kapalı olabilir.</div>
+<select id="exam" aria-label="Sınav"></select>
+<section class="hero"><div id="label"></div><div id="days">–</div><div id="date"></div></section>
+<div class="tabs"><button id="t-study" aria-pressed="true">Çalışma</button><button id="t-notes" aria-pressed="false">Notlar</button><button id="t-net" aria-pressed="false">Netler</button></div>
+<div id="study" style="display:contents">
+<section><h2>Çalışma süresi</h2><select id="subject" aria-label="Ders"></select><div id="clock">00:00:00</div><button class="big" id="toggle"></button></section>
+<section><h2>Ders dağılımı</h2><div id="dist"></div></section>
+<section><h2>Son 7 gün</h2><div class="row"><span id="today"></span><span id="streak"></span></div><div id="week"></div></section>
+<section><h2>Gün gün çalışma</h2><ul id="history"></ul></section>
+</div>
+<div id="netView" hidden>
+<section style="margin-bottom:14px"><h2>Deneme sayacı</h2>
+<small id="mlabel"></small><div id="mclock" style="font-size:48px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums"></div>
+<label for="mins"><small>Süre (dakika)</small></label><input id="mins" type="number" min="1" max="300" inputmode="numeric">
+<div class="tabs gap"><button class="big" id="mgo" style="width:auto;flex:2"></button><button id="mreset">Sıfırla</button></div>
+<small id="mmsg" role="status"></small></section>
+<section><h2>Deneme ekle</h2>
+<select id="part" aria-label="Test"></select>
+<input id="tname" class="gap" placeholder="Deneme adı (isteğe bağlı)" aria-label="Deneme adı">
+<div id="rows" class="gap"></div>
+<small id="msg" role="status">Net = doğru − yanlış ÷ 4</small>
+<button class="big gap" id="addNet">Denemeyi kaydet</button></section>
+<section style="margin-top:14px"><h2>Net gelişimi</h2><select id="view" aria-label="Grafikte gösterilen ders" style="margin-bottom:10px"></select><div id="chart"></div><ul id="tests"></ul></section>
+</div>
+<div id="notesView" hidden>
+<section><h2>Yeni not</h2>
+<select id="noteSubject" aria-label="Notun dersi"></select>
+<div class="tabs gap"><button id="m-type" aria-pressed="true">Klavyeyle</button><button id="m-draw" aria-pressed="false">Elle yaz</button></div>
+<div id="typeBox" class="gap"><textarea id="note" rows="5" placeholder="Örnek: Türev formüllerini tekrar et" aria-label="Not"></textarea></div>
+<div id="drawBox" class="gap" hidden>
+<div class="tabs"><button data-c="#172041" aria-pressed="true">Lacivert</button><button data-c="#c62828" aria-pressed="false">Kırmızı</button><button data-c="erase" aria-pressed="false">Silgi</button><button id="undo">Geri al</button></div>
+<canvas id="pad" width="900" height="1200" aria-label="Elle yazma alanı"></canvas>
+<small>Kalem kullandığında elinin ekrana değmesi çizgi bırakmaz.</small>
+</div>
+<button class="big gap" id="add">Notu kaydet</button>
+</section>
+<section style="margin-top:14px"><h2>Notlarım</h2><ul id="notes"></ul></section>
+</div>
+<small>Bu bir deneme sürümü. Kayıtların yalnızca bu cihazın tarayıcısında tutulur. Sınav tarihleri değişebilir, ÖSYM'den kontrol et.</small>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const lise=["Türkçe","Matematik","Geometri","Fizik","Kimya","Biyoloji","Tarih","Coğrafya","Felsefe","Din Kültürü"];
+const EXAMS={
+YKS:{date:"2027-06-19",label:"TYT'ye kalan gün",info:"19 Haziran 2027 · AYT ve YDT 20 Haziran",subjects:[...lise,"Edebiyat","Yabancı Dil"]},
+"MSÜ":{date:"2027-03-20",label:"MSÜ'ye kalan gün",info:"20 Mart 2027",subjects:lise},
+DGS:{date:"2027-07-18",label:"DGS'ye kalan gün",info:"18 Temmuz 2027",subjects:["Matematik","Geometri","Sayısal Mantık","Türkçe","Sözel Mantık"]},
+KPSS:{date:"2027-09-12",label:"KPSS Lisans'a kalan gün",info:"GY-GK 12 Eylül 2027 · Alan Bilgisi 18-19 Eylül",subjects:["Türkçe","Matematik","Tarih","Coğrafya","Vatandaşlık","Güncel Bilgiler","Alan Bilgisi"]}};
+let data={v:2,exam:"YKS",logs:{},notes:[],run:null};
+try{const o=JSON.parse(localStorage.getItem("hedefyks")||"null");
+ if(o&&o.v===2)data=o;
+ else if(o){ // ilk sürümün kayıtları YKS'ye taşınır
+  data.logs.YKS={};for(const[d,s]of Object.entries(o.log||{}))data.logs.YKS[d]={"Önceki kayıt":s};
+  data.notes=(o.notes||[]).map(n=>({...n,exam:"YKS"}));
+  if(o.start)data.run={start:o.start,exam:"YKS",subject:o.subject||"Matematik"}}
+}catch(e){}
+const save=()=>{try{localStorage.setItem("hedefyks",JSON.stringify(data));$("warn").hidden=true;return true}catch(e){$("warn").hidden=false;return false}};
+const DAY=864e5,TZ="Europe/Istanbul",pad2=n=>String(n).padStart(2,"0");
+const key=t=>new Date(t).toLocaleDateString("en-CA",{timeZone:TZ});
+const dur=s=>s<60?Math.floor(s)+" sn":s<3600?Math.floor(s/60)+" dk":Math.floor(s/3600)+" sa "+Math.floor(s%3600/60)+" dk";
+function split(a,b){const out={};while(a<b){const next=Math.min(b,(Math.floor((a+108e5)/DAY)+1)*DAY-108e5);out[key(a)]=(out[key(a)]||0)+(next-a)/1000;a=next}return out}
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
+function logs(){ // seçili sınavın kayıtları + süren kronometre
+ const out=structuredClone(data.logs[data.exam]||{});const r=data.run;
+ if(r&&r.exam===data.exam)for(const[d,s]of Object.entries(split(r.start,Date.now()))){out[d]??={};out[d][r.subject]=(out[d][r.subject]||0)+s}
+ return out}
+const total=o=>Object.values(o||{}).reduce((a,b)=>a+b,0);
+function tick(){
+ const now=Date.now(),X=EXAMS[data.exam],r=data.run;
+ const left=Math.round((Date.parse(X.date)-Date.parse(key(now)))/DAY);
+ $("label").textContent=X.label;$("days").textContent=left>=0?left:"Bitti";$("date").textContent=X.info;
+ const e=r?Math.floor((now-r.start)/1000):0;
+ $("clock").textContent=pad2(Math.floor(e/3600))+":"+pad2(Math.floor(e/60)%60)+":"+pad2(e%60);
+ $("toggle").textContent=r?"Bitir ve kaydet":"Çalışmaya başla";
+ $("exam").disabled=$("subject").disabled=!!r;
+ const L=logs(),sum=k=>total(L[k]);
+ const bySub={};Object.values(L).forEach(d=>{for(const[k,v]of Object.entries(d))bySub[k]=(bySub[k]||0)+v});
+ const names=[...new Set([...X.subjects,...Object.keys(bySub)])],max=Math.max(1,...Object.values(bySub));
+ $("dist").replaceChildren(...names.flatMap(n=>{const row=el("div",null,"row"),t=el("div",null,"track"),f=el("div");row.append(el("span",n),el("span",dur(bySub[n]||0)));f.style.width=(bySub[n]||0)/max*100+"%";t.append(f);return[row,t]}));
+ $("today").textContent="Bugün: "+dur(sum(key(now)));
+ let n=0,t=sum(key(now))>=60?now:now-DAY;while(sum(key(t))>=60){n++;t-=DAY}
+ $("streak").textContent="Seri: "+n+" gün";
+ const days=[6,5,4,3,2,1,0].map(i=>now-i*DAY),m=Math.max(3600,...days.map(d=>sum(key(d))));
+ $("week").replaceChildren(...days.map(d=>{const c=el("div"),b=el("div",null,"bar");b.style.height=sum(key(d))/m*80+"px";c.append(b,new Date(d).toLocaleDateString("tr-TR",{weekday:"short",timeZone:TZ}));return c}));
+ const hist=Object.keys(L).sort().reverse().map(k=>{const li=el("li"),d=el("div",new Date(k+"T12:00:00+03:00").toLocaleDateString("tr-TR",{day:"numeric",month:"long",weekday:"long",timeZone:TZ}));d.append(el("small",Object.entries(L[k]).map(([a,b])=>a+": "+dur(b)).join(" · ")));li.append(d,el("strong",dur(total(L[k]))));return li});
+ $("history").replaceChildren(...(hist.length?hist:[el("li","Henüz kayıt yok. Kronometreyi başlatınca günlerin burada görünür.")]));
+}
+// çizim: noktalar 900x1200 sayfa üzerinde saklanır
+const cv=$("pad");let strokes=[],cur=null,color="#172041",penSeen=false,editing=null;
+function paint(canvas,list){const g=canvas.getContext("2d");g.clearRect(0,0,900,1200);g.lineCap=g.lineJoin="round";
+ for(const s of list){g.globalCompositeOperation=s.c==="erase"?"destination-out":"source-over";g.strokeStyle=g.fillStyle=s.c==="erase"?"#000":s.c;
+  const p=s.p,w=q=>s.c==="erase"?48:2+q*8;
+  g.beginPath();g.arc(p[0][0],p[0][1],w(p[0][2])/2,0,7);g.fill();
+  for(let i=1;i<p.length;i++){g.beginPath();g.lineWidth=w(p[i][2]);g.moveTo(p[i-1][0],p[i-1][1]);g.lineTo(p[i][0],p[i][1]);g.stroke()}}
+ g.globalCompositeOperation="source-over"}
+const point=e=>{const r=cv.getBoundingClientRect();return[Math.round((e.clientX-r.left)/r.width*900),Math.round((e.clientY-r.top)/r.height*1200),e.pointerType==="pen"?Math.round(e.pressure*100)/100:.4]};
+cv.onpointerdown=e=>{if(e.pointerType==="pen")penSeen=true;if((penSeen&&e.pointerType==="touch")||cur||e.button>0)return;e.preventDefault();cv.setPointerCapture(e.pointerId);cur={id:e.pointerId,s:{c:color,p:[point(e)]}};strokes.push(cur.s);paint(cv,strokes)};
+cv.onpointermove=e=>{if(!cur||e.pointerId!==cur.id)return;cur.s.p.push(point(e));paint(cv,strokes)};
+cv.onpointerup=cv.onpointercancel=e=>{if(cur&&e.pointerId===cur.id)cur=null};
+cv.oncontextmenu=e=>e.preventDefault();
+document.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{color=b.dataset.c;document.querySelectorAll("[data-c]").forEach(x=>x.setAttribute("aria-pressed",x===b))});
+$("undo").onclick=()=>{strokes.pop();paint(cv,strokes)};
+let mode="type";
+function setMode(m){mode=m;$("typeBox").hidden=m!=="type";$("drawBox").hidden=m!=="draw";$("m-type").setAttribute("aria-pressed",m==="type");$("m-draw").setAttribute("aria-pressed",m==="draw")}
+$("m-type").onclick=()=>setMode("type");$("m-draw").onclick=()=>setMode("draw");
+function tab(n){$("study").style.display=n==="study"?"contents":"none";$("notesView").hidden=n!=="notes";$("netView").hidden=n!=="net";for(const k of["study","notes","net"])$("t-"+k).setAttribute("aria-pressed",k===n)}
+for(const k of["study","notes","net"])$("t-"+k).onclick=()=>tab(k);
+const PARTS={YKS:["TYT","AYT","YDT"],"MSÜ":["MSÜ"],DGS:["DGS"],KPSS:["GY-GK","Alan Bilgisi"]};
+const SECTIONS={TYT:["Türkçe","Matematik","Geometri","Tarih","Coğrafya","Felsefe","Din Kültürü","Fizik","Kimya","Biyoloji"],
+AYT:["Matematik","Geometri","Fizik","Kimya","Biyoloji","Edebiyat","Tarih","Coğrafya","Felsefe","Din Kültürü"],
+YDT:["Yabancı Dil"],"MSÜ":["Türkçe","Matematik","Geometri","Tarih","Coğrafya","Felsefe","Din Kültürü","Fizik","Kimya","Biyoloji"],
+DGS:["Sayısal","Sözel"],"GY-GK":["Türkçe","Matematik","Tarih","Coğrafya","Vatandaşlık","Güncel Bilgiler"],"Alan Bilgisi":["Alan Bilgisi"]};
+function buildRows(){
+ const subs=SECTIONS[$("part").value],head=el("div",null,"net");head.append(el("small","Ders"),el("small","Doğru"),el("small","Yanlış"));
+ $("rows").replaceChildren(head,...subs.map(n=>{const row=el("div",null,"net");row.dataset.s=n;row.append(el("span",n));for(const t of["doğru","yanlış"]){const i=el("input");i.type="number";i.min=0;i.inputMode="numeric";i.id=n+"-"+t;i.setAttribute("aria-label",n+" "+t+" sayısı");row.append(i)}return row}));
+ $("view").replaceChildren(new Option("Toplam net",""),...(subs.length>1?subs.map(n=>new Option(n)):[]));
+}
+const MINS={TYT:165,AYT:180,YDT:120,DGS:180,"GY-GK":130};
+let audio=null;
+function mockDefault(){if(!data.mock)$("mins").value=MINS[$("part").value]||120}
+const hms=s=>pad2(Math.floor(s/3600))+":"+pad2(Math.floor(s/60)%60)+":"+pad2(s%60);
+function beep(){try{for(const t of[0,.4,.8]){const o=audio.createOscillator();o.connect(audio.destination);o.frequency.value=880;o.start(audio.currentTime+t);o.stop(audio.currentTime+t+.25)}}catch(e){}}
+function mockTick(){
+ const m=data.mock,part=$("part").value;
+ let left=m?(m.end?Math.max(0,Math.ceil((m.end-Date.now())/1000)):m.left):Math.max(0,Math.min(300,Math.floor(Number($("mins").value)||0)))*60;
+ if(m&&m.end&&left===0){m.end=null;m.left=0;save();beep()}
+ $("mclock").textContent=hms(left);
+ $("mlabel").textContent=(m?m.part:part)+" denemesi";
+ $("mins").disabled=!!m;if(m)$("mins").value=m.mins;
+ $("mgo").textContent=!m?"Denemeyi başlat":m.end?"Duraklat":left?"Devam et":"Süre doldu";
+ $("mgo").disabled=!!m&&!left;
+ $("mmsg").textContent=m&&!left?"Süre bitti. Aşağıya doğru ve yanlışlarını girebilirsin.":!m&&!MINS[part]?"Bu sınavın süresini kılavuzdan bakıp kendin yaz.":"";
+}
+$("mins").oninput=mockTick;
+$("mgo").onclick=()=>{
+ try{audio??=new AudioContext();audio.resume()}catch(e){}
+ const m=data.mock;
+ if(!m){const n=Number($("mins").value);if(!Number.isInteger(n)||n<1||n>300){$("mmsg").textContent="1 ile 300 dakika arasında bir süre yaz.";return}data.mock={part:$("part").value,mins:n,end:Date.now()+n*60000}}
+ else if(m.end){m.left=Math.max(0,Math.ceil((m.end-Date.now())/1000));m.end=null}
+ else m.end=Date.now()+m.left*1000;
+ save();mockTick()};
+$("mreset").onclick=()=>{
+ if(data.mock&&data.mock.left!==0&&$("mreset").textContent==="Sıfırla"){$("mreset").textContent="Emin misin?";setTimeout(()=>$("mreset").textContent="Sıfırla",3000);return}
+ $("mreset").textContent="Sıfırla";data.mock=null;save();mockDefault();mockTick()};
+const fmt=n=>n.toLocaleString("tr-TR",{maximumFractionDigits:2});
+function renderNets(){
+ const all=(data.tests??=[]).filter(x=>x.exam===data.exam),mine=all.filter(x=>x.part===$("part").value),v=$("view").value;
+ const val=x=>{if(!v)return x.net;const c=x.subs&&x.subs[v];return c?c[0]-c[1]/4:null};
+ const last=mine.filter(x=>val(x)!==null).slice(-10),max=Math.max(1,...last.map(val));
+ const title=x=>x.name||"Deneme "+(mine.indexOf(x)+1);
+ $("chart").replaceChildren(...(last.length?last.flatMap(x=>{const row=el("div",null,"row"),t=el("div",null,"track"),f=el("div");row.append(el("span",title(x)),el("span",fmt(val(x))+" net"));f.style.width=Math.max(0,val(x))/max*100+"%";t.append(f);return[row,t]}):[el("small","Henüz gösterilecek deneme yok.")]));
+ $("tests").replaceChildren(...mine.slice().reverse().map(x=>{const li=el("li"),d=el("div",title(x)+": "+fmt(x.net)+" net"),del=el("button","Sil");
+  d.append(el("small",x.day.split("-").reverse().join(".")+" · "+x.right+" doğru, "+x.wrong+" yanlış"));
+  if(x.subs)d.append(el("small",Object.entries(x.subs).map(([n,[r,w]])=>n+": "+fmt(r-w/4)).join(" · ")));
+  del.onclick=()=>{if(del.textContent==="Sil"){del.textContent="Emin misin?";return}data.tests.splice(data.tests.indexOf(x),1);save();renderNets()};li.append(d,del);return li}));
+}
+$("part").onchange=()=>{mockDefault();mockTick();buildRows();$("tname").value="";renderNets()};
+$("view").onchange=renderNets;
+$("addNet").onclick=()=>{
+ const subs={};let right=0,wrong=0,bad=false;
+ for(const row of $("rows").querySelectorAll("[data-s]")){
+  const [a,b]=row.querySelectorAll("input");
+  if(a.validity.badInput||b.validity.badInput)bad=true;
+  if(a.value===""&&b.value==="")continue;
+  const r=Number(a.value),w=Number(b.value);
+  if(!Number.isInteger(r)||!Number.isInteger(w)||r<0||w<0)bad=true;
+  subs[row.dataset.s]=[r,w];right+=r;wrong+=w}
+ if(bad||!Object.keys(subs).length||right+wrong>200){$("msg").textContent="En az bir derse doğru ya da yanlış sayısı gir (tam sayı, toplam en fazla 200).";return}
+ const net=right-wrong/4;
+ (data.tests??=[]).push({exam:data.exam,part:$("part").value,name:$("tname").value.trim(),subs,right,wrong,net,day:key(Date.now())});
+ if(!save()){data.tests.pop();return}
+ $("tname").value="";$("rows").querySelectorAll("input").forEach(i=>i.value="");
+ $("msg").textContent="Kaydedildi: toplam "+fmt(net)+" net";renderNets()};
+function clearEditor(){editing=null;$("note").value="";strokes=[];paint(cv,strokes);$("add").textContent="Notu kaydet"}
+function renderNotes(){
+ const items=data.notes.filter(x=>x.exam===data.exam).map(x=>{const li=el("li"),d=el("div"),acts=el("span",null,"acts"),open=el("button","Aç"),del=el("button","Sil");
+  d.append(el("small",x.subject));
+  if(x.strokes){const c=el("canvas");c.width=900;c.height=1200;paint(c,x.strokes);d.append(c)}else d.append(x.text);
+  open.onclick=()=>{clearEditor();editing=x;$("noteSubject").value=x.subject;if(x.strokes){strokes=structuredClone(x.strokes);setMode("draw");paint(cv,strokes)}else{$("note").value=x.text;setMode("type")}$("add").textContent="Değişikliği kaydet";$("add").scrollIntoView({block:"center"})};
+  del.onclick=()=>{if(del.textContent==="Sil"){del.textContent="Emin misin?";return}data.notes.splice(data.notes.indexOf(x),1);if(editing===x)clearEditor();save();renderNotes()};
+  acts.append(open,del);li.append(d,acts);return li});
+ $("notes").replaceChildren(...(items.length?items:[el("li","Bu sınav için henüz not yok.")]))}
+$("add").onclick=()=>{
+ const draw=mode==="draw",text=$("note").value.trim();if(draw?!strokes.length:!text)return;
+ const note={exam:data.exam,subject:$("noteSubject").value,...(draw?{strokes:structuredClone(strokes)}:{text})};
+ const before=data.notes.slice(),i=data.notes.indexOf(editing);
+ // yalnızca aynı türdeki not güncellenir; tür değiştiyse yeni not eklenir
+ if(i>=0&&!!editing.strokes===draw)data.notes[i]=note;else data.notes.unshift(note);
+ if(save()){clearEditor();renderNotes()}else data.notes=before};
+function setExam(){
+ const subs=EXAMS[data.exam].subjects;
+ for(const id of["subject","noteSubject"])$(id).replaceChildren(...subs.map(s=>new Option(s)));
+ if(data.run&&data.run.exam===data.exam)$("subject").value=data.run.subject;
+ $("part").replaceChildren(...PARTS[data.exam].map(p=>new Option(p)));
+ mockDefault();mockTick();buildRows();clearEditor();tick();renderNotes();renderNets()}
+Object.keys(EXAMS).forEach(k=>$("exam").add(new Option(k+" 2027",k)));
+if(data.run)data.exam=data.run.exam;
+$("exam").value=data.exam;
+$("exam").onchange=()=>{data.exam=$("exam").value;save();setExam()};
+$("toggle").onclick=()=>{const r=data.run;
+ if(r){const L=data.logs[r.exam]??={};for(const[d,s]of Object.entries(split(r.start,Date.now()))){L[d]??={};L[d][r.subject]=(L[d][r.subject]||0)+s}data.run=null}
+ else data.run={start:Date.now(),exam:data.exam,subject:$("subject").value};
+ save();tick()};
+setExam();setInterval(()=>{tick();mockTick()},500);
+</script>
+<script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");</script>
+</body>
+</html>
